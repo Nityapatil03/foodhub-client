@@ -1,0 +1,356 @@
+/* ==============================
+   FOODHUB LUXURY HERO & MOTION
+================================ */
+
+.foodhub-hero {
+    min-height: 680px;
+    height: calc(100vh - 68px);
+    max-height: 860px;
+    position: relative;
+    display: flex;
+    align-items: center;
+    overflow: hidden;
+    background: #111111;
+    color: white;
+}
+
+.hero-background {
+    position: absolute;
+    inset: 0;
+    background-size: cover;
+    background-position: center;
+    opacity: 0;
+    transform: scale(1.08);
+    transition: opacity 1.2s ease, transform 6s ease;
+}
+
+.hero-background.active {
+    opacity: 1;
+    transform: scale(1);
+}
+
+.hero-overlay {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg,
+            rgba(12, 12, 12, 0.96) 0%,
+            rgba(12, 12, 12, 0.85) 42%,
+            rgba(12, 12, 12, 0.45) 72%,
+            rgba(12, 12, 12, 0.25) 100%);
+}
+
+.hero-container {
+    width: 100%;
+    max-width: 1280px;
+    margin: auto;
+    padding: 60px 32px;
+    position: relative;
+    z-index: 2;
+}
+
+.hero-content {
+    max-width: 740px;
+    animation: heroContentAnimation 0.8s ease;
+}
+
+@keyframes heroContentAnimation {
+    from {
+        opacity: 0;
+        transform: translateY(25px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.hero-welcome {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 18px;
+    border: 1px solid rgba(249, 115, 22, 0.5);
+    border-radius: 50px;
+    background: rgba(249, 115, 22, 0.14);
+    color: #ffad65;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 1px;
+    margin-bottom: 24px;
+}
+
+.welcome-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #f97316;
+    box-shadow: 0 0 12px #f97316;
+}
+
+.hero-eyebrow {
+    color: #fb923c;
+    font-size: 14px;
+    font-weight: 800;
+    letter-spacing: 4px;
+    margin-bottom: 16px;
+}
+
+.hero-content h1 {
+    font-size: clamp(40px, 5.8vw, 76px);
+    line-height: 1.08;
+    font-weight: 900;
+    letter-spacing: -2.5px;
+    color: #ffffff;
+    margin-bottom: 22px;
+}
+
+.hero-content h1 span {
+    color: #f97316;
+}
+
+.hero-description {
+    max-width: 600px;
+    color: #d1d5db;
+    font-size: 17px;
+    line-height: 1.8;
+    margin-bottom: 32px;
+}
+
+.hero-buttons {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+
+.hero-primary-btn,
+.hero-secondary-btn {
+    min-height: 56px;
+    padding: 0 26px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    border-radius: 12px;
+    text-decoration: none;
+    font-size: 15px;
+    font-weight: 800;
+    transition: all 0.3s ease;
+}
+
+.hero-primary-btn {
+    background: #f97316;
+    color: white;
+}
+
+.hero-primary-btn:hover {
+    background: #ea580c;
+    transform: translateY(-3px);
+    box-shadow: 0 12px 30px rgba(249, 115, 22, 0.35);
+}
+
+.hero-secondary-btn {
+    color: white;
+    border: 1px solid rgba(255, 255, 255, 0.4);
+    background: rgba(255, 255, 255, 0.08);
+}
+
+.hero-secondary-btn:hover {
+    background: white;
+    color: #171717;
+}
+
+.hero-highlights {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 28px;
+    margin-top: 44px;
+}
+
+.hero-highlights div {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: #e5e7eb;
+    font-size: 14px;
+}
+
+.hero-highlights svg {
+    color: #fb923c;
+    width: 20px;
+    height: 20px;
+}
+
+.hero-floating-card {
+    position: absolute;
+    right: 32px;
+    bottom: 70px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 16px 22px;
+    background: white;
+    color: #171717;
+    border-radius: 16px;
+    box-shadow: 0 15px 45px rgba(0, 0, 0, 0.25);
+    animation: floatingCard 3s ease-in-out infinite;
+}
+
+@keyframes floatingCard {
+    0%, 100% {
+        transform: translateY(0);
+    }
+    50% {
+        transform: translateY(-9px);
+    }
+}
+
+.floating-icon {
+    width: 52px;
+    height: 52px;
+    background: #fff0e6;
+    color: #f97316;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.hero-floating-card h4 {
+    font-size: 15px;
+    font-weight: 800;
+    margin-bottom: 4px;
+}
+
+.hero-floating-card p {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    color: #f97316;
+    font-size: 11px;
+    font-weight: 700;
+    margin: 0;
+}
+
+.hero-slider-controls {
+    position: absolute;
+    z-index: 5;
+    bottom: 26px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.hero-slider-controls > button {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.12);
+    color: white;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: 0.3s ease;
+}
+
+.hero-slider-controls > button:hover {
+    background: #f97316;
+    border-color: #f97316;
+}
+
+.hero-dots {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.hero-dots button {
+    width: 9px;
+    height: 9px;
+    border: none;
+    border-radius: 20px;
+    background: rgba(255, 255, 255, 0.5);
+    cursor: pointer;
+    transition: 0.3s ease;
+}
+
+.hero-dots button.active {
+    width: 30px;
+    background: #f97316;
+}
+
+.hero-slide-number {
+    position: absolute;
+    right: 32px;
+    bottom: 32px;
+    z-index: 5;
+    color: white;
+    font-size: 18px;
+    font-weight: 800;
+}
+
+.hero-slide-number span {
+    color: #9ca3af;
+    font-size: 13px;
+}
+
+/* Scroll-triggered Reveal Animation */
+.reveal-section {
+    opacity: 0;
+    transform: translateY(28px);
+    transition: opacity 0.65s ease, transform 0.65s ease;
+}
+
+.reveal-section.reveal-visible {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+@media (max-width: 900px) {
+    .foodhub-hero {
+        height: auto;
+        min-height: 700px;
+    }
+
+    .hero-container {
+        padding: 50px 24px 100px;
+    }
+
+    .hero-floating-card {
+        display: none;
+    }
+}
+
+@media (max-width: 600px) {
+    .foodhub-hero {
+        min-height: 700px;
+    }
+
+    .hero-overlay {
+        background: linear-gradient(90deg, rgba(12, 12, 12, 0.94), rgba(12, 12, 12, 0.7));
+    }
+
+    .hero-content h1 {
+        font-size: 40px;
+        letter-spacing: -1.5px;
+    }
+
+    .hero-buttons {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .hero-primary-btn,
+    .hero-secondary-btn {
+        width: 100%;
+    }
+
+    .hero-slide-number {
+        display: none;
+    }
+}
