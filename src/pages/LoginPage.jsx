@@ -387,3 +387,4 @@ export default function LoginPage({ initialMode = 'login' }) {
         </section>
     );
 }
+
