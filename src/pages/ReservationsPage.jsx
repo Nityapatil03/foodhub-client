@@ -40,7 +40,7 @@ const getOrCreateSessionId = () => {
 };
 
 export default function ReservationsPage() {
-    const { siteData, socket } = useSite();
+    const { siteData, refreshData, socket } = useSite();
     const timeSlots = siteData?.timeSlots || [];
     const seatingCategories = siteData?.seatingCategories || [];
     const sessionIdRef = useRef(getOrCreateSessionId());
@@ -74,24 +74,31 @@ export default function ReservationsPage() {
     const [trackError, setTrackError] = useState('');
 
     const fetchAvailabilityAndTables = useCallback(async () => {
-        if (!form.date || !selectedTimeSlotId) return;
+        if (!form.date) {
+            setTablesLoading(false);
+            return;
+        }
         try {
+            const tableParams = {
+                date: form.date,
+                guests: form.guests,
+                sessionId: sessionIdRef.current,
+                allowCombine: multiSelect ? 'true' : 'false',
+            };
+            if (selectedTimeSlotId) {
+                tableParams.timeSlotId = selectedTimeSlotId;
+            }
+
             const [availRes, tablesRes] = await Promise.allSettled([
-                api.get('/public/availability', {
-                    params: { date: form.date, timeSlotId: selectedTimeSlotId, guests: form.guests },
-                }),
-                api.get('/public/tables', {
-                    params: {
-                        date: form.date,
-                        timeSlotId: selectedTimeSlotId,
-                        guests: form.guests,
-                        sessionId: sessionIdRef.current,
-                        allowCombine: multiSelect ? 'true' : 'false',
-                    },
-                }),
+                selectedTimeSlotId
+                    ? api.get('/public/availability', {
+                          params: { date: form.date, timeSlotId: selectedTimeSlotId, guests: form.guests },
+                      })
+                    : Promise.resolve(null),
+                api.get('/public/tables', { params: tableParams }),
             ]);
 
-            if (availRes.status === 'fulfilled') {
+            if (availRes.status === 'fulfilled' && availRes.value?.data) {
                 setAvailability(availRes.value.data);
             } else {
                 setAvailability(null);
@@ -464,7 +471,10 @@ export default function ReservationsPage() {
                 onToggleMultiSelect={handleToggleMultiSelect}
                 onSelectTable={handleSelectTable}
                 onClearSelection={handleClearTableSelection}
-                onRetry={fetchAvailabilityAndTables}
+                onRetry={() => {
+                    if (timeSlots.length === 0) refreshData();
+                    fetchAvailabilityAndTables();
+                }}
             />
 
             {/* 2. Availability Summary + Integrated Reservation Form */}

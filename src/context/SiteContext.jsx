@@ -37,20 +37,27 @@ export function SiteProvider({ children }) {
     }, []);
 
     const refreshData = useCallback(async () => {
-        try {
-            const [siteRes, foodRes] = await Promise.allSettled([
-                api.get('/public/site'),
-                api.get('/food'),
-            ]);
-            if (siteRes.status === 'fulfilled') {
-                setSiteData(siteRes.value.data);
+        const fetchWithRetry = async (retryCount = 0) => {
+            try {
+                const [siteRes, foodRes] = await Promise.allSettled([
+                    api.get('/public/site'),
+                    api.get('/food'),
+                ]);
+                if (siteRes.status === 'fulfilled') {
+                    setSiteData(siteRes.value.data);
+                } else if (retryCount < 2) {
+                    setTimeout(() => {
+                        fetchWithRetry(retryCount + 1);
+                    }, 3000);
+                }
+                if (foodRes.status === 'fulfilled' && Array.isArray(foodRes.value.data)) {
+                    setFoods(foodRes.value.data);
+                }
+            } finally {
+                setLoading(false);
             }
-            if (foodRes.status === 'fulfilled' && Array.isArray(foodRes.value.data)) {
-                setFoods(foodRes.value.data);
-            }
-        } finally {
-            setLoading(false);
-        }
+        };
+        await fetchWithRetry(0);
     }, []);
 
     useEffect(() => {
