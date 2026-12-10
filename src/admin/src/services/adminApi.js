@@ -1,6 +1,22 @@
 import axios from 'axios';
 
-export const API_ORIGIN = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+const FALLBACK_PROD_API = 'https://foodhub-server-8m8i.onrender.com';
+
+const resolveApiOrigin = () => {
+    const isBrowserLocal =
+        typeof window === 'undefined' ||
+        window.location.hostname === 'localhost' ||
+        window.location.hostname === '127.0.0.1';
+
+    const envUrl = import.meta.env.VITE_API_URL?.trim().replace(/\/+$/, '');
+    if (envUrl && (isBrowserLocal || !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(envUrl))) {
+        return envUrl;
+    }
+
+    return isBrowserLocal ? 'http://localhost:5000' : FALLBACK_PROD_API;
+};
+
+export const API_ORIGIN = resolveApiOrigin();
 
 const adminApi = axios.create({
     baseURL: `${API_ORIGIN}/api/admin`,
