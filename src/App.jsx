@@ -9,6 +9,7 @@ import Home from './pages/Home';
 import LoginPage from './pages/LoginPage';
 import MenuPage from './pages/MenuPage';
 import ReservationsPage from './pages/ReservationsPage';
+import AdminApp from './admin/src/App';
 
 export default function App() {
     return (
@@ -27,6 +28,7 @@ export default function App() {
                             <Route path="/login" element={<LoginPage />} />
                             <Route path="/register" element={<LoginPage initialMode="register" />} />
                         </Route>
+                        <Route path="/admin/*" element={<AdminApp embedded basePath="/admin" />} />
                         <Route path="*" element={<Navigate to="/" replace />} />
                     </Routes>
                 </BrowserRouter>

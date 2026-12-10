@@ -4,7 +4,7 @@ import { Navigate, useNavigate } from 'react-router-dom';
 import useAuth from '../hooks/useAuth';
 import { getErrorMessage } from '../services/adminApi';
 
-export default function LoginPage() {
+export default function LoginPage({ basePath = '' }) {
     const { admin, login } = useAuth();
     const navigate = useNavigate();
     const [email, setEmail] = useState('');
@@ -12,8 +12,10 @@ export default function LoginPage() {
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
 
+    const dashboardPath = basePath || '/';
+
     if (admin) {
-        return <Navigate to="/" replace />;
+        return <Navigate to={dashboardPath} replace />;
     }
 
     const handleSubmit = async (e) => {
@@ -22,7 +24,7 @@ export default function LoginPage() {
         setLoading(true);
         try {
             await login(email, password);
-            navigate('/', { replace: true });
+            navigate(dashboardPath, { replace: true });
         } catch (err) {
             setError(getErrorMessage(err, 'Invalid admin credentials'));
         } finally {

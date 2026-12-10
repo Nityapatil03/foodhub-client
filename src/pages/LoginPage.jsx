@@ -79,6 +79,10 @@ export default function LoginPage({ initialMode = 'login' }) {
 
         const res = await login({ email: form.email, password: form.password });
         if (res.ok) {
+            if (res.user?.role === 'admin') {
+                navigate('/admin', { replace: true });
+                return;
+            }
             navigate(redirectTo, { replace: true });
         } else if (res.message) {
             setErrorMessage(res.message);
@@ -127,6 +131,15 @@ export default function LoginPage({ initialMode = 'login' }) {
                         </div>
 
                         <div className="flex flex-wrap items-center gap-3">
+                            {user.role === 'admin' ? (
+                                <Link
+                                    to="/admin"
+                                    className="inline-flex items-center gap-2 rounded-xl bg-neutral-950 px-5 py-3 text-sm font-bold text-white shadow-lg transition hover:bg-orange-500"
+                                >
+                                    <ShieldCheck size={16} />
+                                    <span>Open Admin Dashboard</span>
+                                </Link>
+                            ) : null}
                             <Link
                                 to="/reservations"
                                 className="inline-flex items-center gap-2 rounded-xl bg-orange-500 px-5 py-3 text-sm font-bold text-white shadow-lg shadow-orange-500/25 transition hover:bg-orange-600"
@@ -190,6 +203,18 @@ export default function LoginPage({ initialMode = 'login' }) {
                                     reserve without signing in
                                 </Link>
                                 .
+                            </span>
+                        </div>
+                        <div className="flex items-start gap-2.5">
+                            <Lock size={16} className="mt-0.5 shrink-0 text-orange-400" />
+                            <span>
+                                Restaurant administrator?{' '}
+                                <Link
+                                    to="/admin/login"
+                                    className="font-semibold text-orange-400 underline underline-offset-4 hover:text-orange-300"
+                                >
+                                    Open Admin Dashboard Login
+                                </Link>
                             </span>
                         </div>
                     </div>

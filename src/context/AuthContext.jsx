@@ -89,8 +89,15 @@ export function AuthProvider({ children }) {
             setUser(nextUser);
             setToken(data.token);
             persistSession(nextUser, data.token);
+            if (nextUser.role === 'admin') {
+                try {
+                    localStorage.setItem('foodhub_admin_token', data.token);
+                } catch {
+                    // Ignore storage errors
+                }
+            }
             toast.success(`Welcome back, ${nextUser.name}!`);
-            return { ok: true, user: nextUser };
+            return { ok: true, user: nextUser, token: data.token };
         } catch (err) {
             const message = getErrorMessage(err, 'Invalid email or password.');
             toast.error(message);
@@ -134,6 +141,11 @@ export function AuthProvider({ children }) {
         setUser(null);
         setToken('');
         persistSession(null, '');
+        try {
+            localStorage.removeItem('foodhub_admin_token');
+        } catch {
+            // Ignore storage errors
+        }
         toast.success('Signed out successfully');
     }, []);
 

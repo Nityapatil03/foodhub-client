@@ -13,7 +13,7 @@ import SeatsPage from './pages/SeatsPage';
 import ServicesPage from './pages/ServicesPage';
 import WebsiteControlPage from './pages/WebsiteControlPage';
 
-function ProtectedAdminRoute({ children }) {
+function ProtectedAdminRoute({ children, basePath = '' }) {
     const { admin, checking } = useAuth();
     if (checking) {
         return (
@@ -23,38 +23,40 @@ function ProtectedAdminRoute({ children }) {
         );
     }
     if (!admin) {
-        return <Navigate to="/login" replace />;
+        return <Navigate to={`${basePath}/login`} replace />;
     }
     return children;
 }
 
-export default function App() {
+export default function App({ embedded = false, basePath = '' }) {
+    const routeTree = (
+        <Routes>
+            <Route path="login" element={<LoginPage basePath={basePath} />} />
+            <Route
+                path="/"
+                element={
+                    <ProtectedAdminRoute basePath={basePath}>
+                        <AdminLayout basePath={basePath} />
+                    </ProtectedAdminRoute>
+                }
+            >
+                <Route index element={<OverviewPage basePath={basePath} />} />
+                <Route path="reservations" element={<ReservationsPage />} />
+                <Route path="seats" element={<SeatsPage />} />
+                <Route path="customers" element={<CustomersPage />} />
+                <Route path="website" element={<WebsiteControlPage />} />
+                <Route path="services" element={<ServicesPage />} />
+                <Route path="gallery" element={<GalleryPage />} />
+                <Route path="reviews" element={<ReviewsPage />} />
+            </Route>
+            <Route path="*" element={<Navigate to={basePath || '/'} replace />} />
+        </Routes>
+    );
+
     return (
         <ThemeProvider>
             <AuthProvider>
-                <BrowserRouter>
-                    <Routes>
-                        <Route path="/login" element={<LoginPage />} />
-                        <Route
-                            path="/"
-                            element={
-                                <ProtectedAdminRoute>
-                                    <AdminLayout />
-                                </ProtectedAdminRoute>
-                            }
-                        >
-                            <Route index element={<OverviewPage />} />
-                            <Route path="reservations" element={<ReservationsPage />} />
-                            <Route path="seats" element={<SeatsPage />} />
-                            <Route path="customers" element={<CustomersPage />} />
-                            <Route path="website" element={<WebsiteControlPage />} />
-                            <Route path="services" element={<ServicesPage />} />
-                            <Route path="gallery" element={<GalleryPage />} />
-                            <Route path="reviews" element={<ReviewsPage />} />
-                        </Route>
-                        <Route path="*" element={<Navigate to="/" replace />} />
-                    </Routes>
-                </BrowserRouter>
+                {embedded ? routeTree : <BrowserRouter>{routeTree}</BrowserRouter>}
             </AuthProvider>
         </ThemeProvider>
     );

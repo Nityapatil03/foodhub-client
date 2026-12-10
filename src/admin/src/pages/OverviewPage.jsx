@@ -4,7 +4,7 @@ import { LoadingSkeleton, StatCard } from '../components/AdminUI';
 import useAuth from '../hooks/useAuth';
 import adminApi, { getErrorMessage } from '../services/adminApi';
 
-export default function OverviewPage() {
+export default function OverviewPage({ basePath = '' }) {
     const { socket } = useAuth();
     const [stats, setStats] = useState(null);
     const [recentReservations, setRecentReservations] = useState([]);
@@ -96,7 +96,7 @@ export default function OverviewPage() {
                 <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
                     <div className="mb-4 flex items-center justify-between">
                         <h2 className="text-base font-bold">Today&apos;s Slot Availability</h2>
-                        <Link to="/seats" className="text-xs font-semibold text-amber-600 hover:underline">
+                        <Link to={`${basePath}/seats`} className="text-xs font-semibold text-amber-600 hover:underline">
                             Manage Seats →
                         </Link>
                     </div>
@@ -118,7 +118,7 @@ export default function OverviewPage() {
                 <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
                     <div className="mb-4 flex items-center justify-between">
                         <h2 className="text-base font-bold">Recent Reservations</h2>
-                        <Link to="/reservations" className="text-xs font-semibold text-amber-600 hover:underline">
+                        <Link to={`${basePath}/reservations`} className="text-xs font-semibold text-amber-600 hover:underline">
                             View All →
                         </Link>
                     </div>

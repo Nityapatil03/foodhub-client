@@ -22,34 +22,38 @@ import useAuth from '../hooks/useAuth';
 import useTheme from '../hooks/useTheme';
 import adminApi from '../services/adminApi';
 
-const NAV_ITEMS = [
-    { to: '/', label: 'Overview', icon: FiHome, end: true },
-    { to: '/reservations', label: 'Reservations', icon: FiCalendar },
-    { to: '/seats', label: 'Seats & Tables', icon: FiGrid },
-    { to: '/customers', label: 'Customers', icon: FiUsers },
-    { to: '/website', label: 'Website Content', icon: FiSettings },
-    { to: '/services', label: 'Services', icon: FiLayers },
-    { to: '/gallery', label: 'Gallery', icon: FiImage },
-    { to: '/reviews', label: 'Reviews', icon: FiStar },
+const buildNavItems = (basePath = '') => [
+    { to: basePath || '/', label: 'Overview', icon: FiHome, end: true },
+    { to: `${basePath}/reservations`, label: 'Reservations', icon: FiCalendar },
+    { to: `${basePath}/seats`, label: 'Seats & Tables', icon: FiGrid },
+    { to: `${basePath}/customers`, label: 'Customers', icon: FiUsers },
+    { to: `${basePath}/website`, label: 'Website Content', icon: FiSettings },
+    { to: `${basePath}/services`, label: 'Services', icon: FiLayers },
+    { to: `${basePath}/gallery`, label: 'Gallery', icon: FiImage },
+    { to: `${basePath}/reviews`, label: 'Reviews', icon: FiStar },
 ];
 
-const normalizeWebsiteUrl = (url) => {
+const normalizeWebsiteUrl = (url, fallback = 'http://localhost:5173') => {
     const trimmed = typeof url === 'string' ? url.trim() : '';
-    if (!trimmed) return 'http://localhost:5173';
+    if (!trimmed) return fallback;
     if (/^https?:\/\//i.test(trimmed)) return trimmed;
     return `http://${trimmed}`;
 };
 
-export default function AdminLayout() {
+export default function AdminLayout({ basePath = '' }) {
     const { admin, logout } = useAuth();
     const { dark, toggleTheme } = useTheme();
     const [sidebarOpen, setSidebarOpen] = useState(false);
     const [collapsed, setCollapsed] = useState(() =>
         typeof window !== 'undefined' ? window.innerWidth >= 768 && window.innerWidth < 1024 : false
     );
-    const [publicUrl, setPublicUrl] = useState(
-        normalizeWebsiteUrl(import.meta.env.VITE_PUBLIC_SITE_URL || 'http://localhost:5173')
+    const defaultPublicUrl = basePath ? '/' : 'http://localhost:5173';
+    const [publicUrl, setPublicUrl] = useState(() =>
+        basePath
+            ? '/'
+            : normalizeWebsiteUrl(import.meta.env.VITE_PUBLIC_SITE_URL, defaultPublicUrl)
     );
+    const navItems = buildNavItems(basePath);
 
     useEffect(() => {
         let active = true;
@@ -57,14 +61,18 @@ export default function AdminLayout() {
             .get('/settings')
             .then(({ data }) => {
                 if (active && data?.publicWebsiteUrl) {
-                    setPublicUrl(normalizeWebsiteUrl(data.publicWebsiteUrl));
+                    const url = data.publicWebsiteUrl.trim();
+                    if (basePath && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/?$/i.test(url)) {
+                        return;
+                    }
+                    setPublicUrl(normalizeWebsiteUrl(url, defaultPublicUrl));
                 }
             })
             .catch(() => {});
         return () => {
             active = false;
         };
-    }, []);
+    }, [basePath, defaultPublicUrl]);
 
     const adminInitial = admin?.name ? admin.name.charAt(0).toUpperCase() : 'A';
 
@@ -127,7 +135,7 @@ export default function AdminLayout() {
 
                 {/* NAVIGATION */}
                 <nav className="flex-1 space-y-1.5 overflow-y-auto overflow-x-hidden px-3 py-4">
-                    {NAV_ITEMS.map((item) => {
+                    {navItems.map((item) => {
                         const Icon = item.icon;
                         return (
                             <NavLink
