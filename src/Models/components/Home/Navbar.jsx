@@ -1,7 +1,6 @@
 import { useState } from 'react';
-import { CalendarDays, LogIn, LogOut, Menu, User, UtensilsCrossed, X } from 'lucide-react';
+import { CalendarDays, Menu, UtensilsCrossed, X } from 'lucide-react';
 import { Link, NavLink } from 'react-router-dom';
-import useAuth from '../../../hooks/useAuth';
 import useSite from '../../../hooks/useSite';
 
 const NAV_LINKS = [
@@ -15,7 +14,6 @@ const NAV_LINKS = [
 export default function Navbar() {
     const [mobileOpen, setMobileOpen] = useState(false);
     const { siteData } = useSite();
-    const { user, isAuthenticated, logout } = useAuth();
 
     const settings = siteData?.settings;
     const websiteName = settings?.websiteName || 'FoodHub';
@@ -57,39 +55,6 @@ export default function Navbar() {
                 </nav>
 
                 <div className="hidden items-center gap-3 md:flex">
-                    {isAuthenticated && user ? (
-                        <>
-                            <Link
-                                to="/login"
-                                className="inline-flex items-center gap-2 rounded-xl border border-neutral-700 bg-neutral-900 px-3.5 py-2 text-sm font-semibold text-neutral-100 transition hover:border-orange-500 hover:text-orange-400"
-                            >
-                                <User size={16} className="text-orange-400" />
-                                <span>{user.name?.split(' ')[0] || 'Account'}</span>
-                            </Link>
-                            <button
-                                type="button"
-                                onClick={logout}
-                                title="Sign out"
-                                className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-800 px-3 py-2 text-sm font-medium text-neutral-300 transition hover:border-red-500/60 hover:text-red-400"
-                            >
-                                <LogOut size={15} />
-                            </button>
-                        </>
-                    ) : (
-                        <NavLink
-                            to="/login"
-                            className={({ isActive }) =>
-                                `inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-sm font-semibold transition ${
-                                    isActive
-                                        ? 'border-orange-500 bg-orange-500/15 text-orange-400'
-                                        : 'border-neutral-700 text-neutral-200 hover:border-orange-500 hover:text-orange-400'
-                                }`
-                            }
-                        >
-                            <LogIn size={16} />
-                            <span>Login</span>
-                        </NavLink>
-                    )}
                     <Link
                         to="/reservations"
                         className="inline-flex items-center gap-2 rounded-xl bg-orange-500 px-4 py-2 text-sm font-bold text-white shadow-lg shadow-orange-500/25 transition hover:-translate-y-0.5 hover:bg-orange-600"
@@ -130,38 +95,6 @@ export default function Navbar() {
                                 {item.label}
                             </NavLink>
                         ))}
-                        {isAuthenticated && user ? (
-                            <div className="mt-1 flex items-center gap-2">
-                                <Link
-                                    to="/login"
-                                    onClick={() => setMobileOpen(false)}
-                                    className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-neutral-700 bg-neutral-900 py-2.5 text-sm font-semibold text-neutral-100"
-                                >
-                                    <User size={16} className="text-orange-400" />
-                                    <span>{user.name?.split(' ')[0] || 'Account'}</span>
-                                </Link>
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        logout();
-                                        setMobileOpen(false);
-                                    }}
-                                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-neutral-800 px-4 py-2.5 text-sm font-semibold text-red-400"
-                                >
-                                    <LogOut size={16} />
-                                    <span>Logout</span>
-                                </button>
-                            </div>
-                        ) : (
-                            <Link
-                                to="/login"
-                                onClick={() => setMobileOpen(false)}
-                                className="mt-1 inline-flex items-center justify-center gap-2 rounded-xl border border-neutral-700 py-2.5 text-sm font-semibold text-neutral-100"
-                            >
-                                <LogIn size={16} />
-                                <span>Login / Register</span>
-                            </Link>
-                        )}
                         <Link
                             to="/reservations"
                             onClick={() => setMobileOpen(false)}
