@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
+    FiCamera,
     FiChevronLeft,
     FiChevronRight,
     FiClock,
@@ -13,13 +14,12 @@ import {
     FiUpload,
     FiX,
 } from 'react-icons/fi';
-import { ConfirmDialog, LoadingSkeleton, StatCard } from './AdminUI';
+import { ConfirmDialog, LoadingSkeleton } from './AdminUI';
 import { getErrorMessage, menuApi } from '../services/adminApi';
 
 const EMPTY_FORM = {
     name: '',
-    shortDescription: '',
-    fullDescription: '',
+    description: '',
     categoryId: '',
     category: '',
     price: '',
@@ -32,14 +32,14 @@ const EMPTY_FORM = {
     imageUrl: '',
 };
 
-const INITIAL_STATS = {
-    totalItems: 0,
-    availableItems: 0,
-    unavailableItems: 0,
-    totalCategories: 0,
-    vegItems: 0,
-    nonVegItems: 0,
-};
+const ALLOWED_IMAGE_TYPES = new Set([
+    'image/jpeg',
+    'image/jpg',
+    'image/png',
+    'image/webp',
+    'image/gif',
+]);
+const MAX_IMAGE_SIZE = 5 * 1024 * 1024; // 5MB
 
 const formatDate = (value) => {
     if (!value) return '—';
@@ -52,7 +52,7 @@ function DishImagePlaceholder({ label = 'No image' }) {
     return (
         <div className="flex h-full w-full flex-col items-center justify-center gap-1 bg-slate-100 text-slate-400 dark:bg-slate-800">
             <FiImage size={22} />
-            <span className="text-[11px]">{label}</span>
+            {label && <span className="text-[11px]">{label}</span>}
         </div>
     );
 }
@@ -60,11 +60,10 @@ function DishImagePlaceholder({ label = 'No image' }) {
 export default function MenuItemsTab({
     categories,
     initialCategoryFilter = 'All',
-    onCategoriesChanged,
+    onDataChanged,
     onToast,
 }) {
     const [items, setItems] = useState([]);
-    const [stats, setStats] = useState(INITIAL_STATS);
     const [pagination, setPagination] = useState({ page: 1, limit: 8, total: 0, totalPages: 1 });
     const [loading, setLoading] = useState(true);
 
@@ -81,13 +80,24 @@ export default function MenuItemsTab({
     const [editingId, setEditingId] = useState(null);
     const [form, setForm] = useState(EMPTY_FORM);
     const [newCategoryName, setNewCategoryName] = useState('');
-    const [file, setFile] = useState(null);
-    const [filePreview, setFilePreview] = useState('');
-    const [imageBroken, setImageBroken] = useState(false);
+    const [mainFile, setMainFile] = useState(null);
+    const [mainPreview, setMainPreview] = useState('');
+    const [existingAdditional, setExistingAdditional] = useState([]);
+    const [extraFiles, setExtraFiles] = useState([]);
+    const [extraPreviews, setExtraPreviews] = useState([]);
     const [saving, setSaving] = useState(false);
 
-    // Modals
+    // Quick Change Image Modal
+    const [imageModalDish, setImageModalDish] = useState(null);
+    const [modalMainFile, setModalMainFile] = useState(null);
+    const [modalMainPreview, setModalMainPreview] = useState('');
+    const [modalExtraFiles, setModalExtraFiles] = useState([]);
+    const [modalExtraPreviews, setModalExtraPreviews] = useState([]);
+    const [savingImages, setSavingImages] = useState(false);
+
+    // View & Delete Modals
     const [viewingItem, setViewingItem] = useState(null);
+    const [viewingActiveImage, setViewingActiveImage] = useState('');
     const [confirmDelete, setConfirmDelete] = useState(null);
 
     useEffect(() => {
@@ -97,16 +107,75 @@ export default function MenuItemsTab({
 
     useEffect(() => {
         return () => {
-            if (filePreview) URL.revokeObjectURL(filePreview);
+            if (mainPreview) URL.revokeObjectURL(mainPreview);
         };
-    }, [filePreview]);
+    }, [mainPreview]);
 
-    const handleFileSelect = (nextFile) => {
-        setFile(nextFile || null);
-        setImageBroken(false);
-        setFilePreview((prev) => {
+    useEffect(() => {
+        return () => {
+            extraPreviews.forEach((url) => URL.revokeObjectURL(url));
+        };
+    }, [extraPreviews]);
+
+    useEffect(() => {
+        return () => {
+            if (modalMainPreview) URL.revokeObjectURL(modalMainPreview);
+        };
+    }, [modalMainPreview]);
+
+    useEffect(() => {
+        return () => {
+            modalExtraPreviews.forEach((url) => URL.revokeObjectURL(url));
+        };
+    }, [modalExtraPreviews]);
+
+    const validateFiles = (files) => {
+        for (const f of files) {
+            if (!ALLOWED_IMAGE_TYPES.has(f.type)) {
+                onToast({
+                    type: 'error',
+                    message: `"${f.name}" is invalid. Only JPEG, PNG, WebP, and GIF images are allowed.`,
+                });
+                return false;
+            }
+            if (f.size > MAX_IMAGE_SIZE) {
+                onToast({
+                    type: 'error',
+                    message: `"${f.name}" exceeds 5MB limit.`,
+                });
+                return false;
+            }
+        }
+        return true;
+    };
+
+    const handleMainFileSelect = (nextFile) => {
+        if (nextFile && !validateFiles([nextFile])) return;
+        setMainFile(nextFile || null);
+        setMainPreview((prev) => {
             if (prev) URL.revokeObjectURL(prev);
             return nextFile ? URL.createObjectURL(nextFile) : '';
+        });
+    };
+
+    const handleExtraFilesAdd = (fileList) => {
+        const picked = Array.from(fileList || []);
+        if (picked.length === 0 || !validateFiles(picked)) return;
+        const combinedCount = existingAdditional.length + extraFiles.length + picked.length;
+        if (combinedCount > 6) {
+            onToast({ type: 'error', message: 'You can attach up to 6 additional images per dish.' });
+            return;
+        }
+        setExtraFiles((prev) => [...prev, ...picked]);
+        setExtraPreviews((prev) => [...prev, ...picked.map((f) => URL.createObjectURL(f))]);
+    };
+
+    const removeQueuedExtraFile = (index) => {
+        setExtraFiles((prev) => prev.filter((_, idx) => idx !== index));
+        setExtraPreviews((prev) => {
+            const target = prev[index];
+            if (target) URL.revokeObjectURL(target);
+            return prev.filter((_, idx) => idx !== index);
         });
     };
 
@@ -122,7 +191,6 @@ export default function MenuItemsTab({
 
             const { data } = await menuApi.get('/admin', { params });
             setItems(Array.isArray(data?.items) ? data.items : []);
-            setStats(data?.stats || INITIAL_STATS);
             setPagination(data?.pagination || { page: 1, limit: 8, total: 0, totalPages: 1 });
         } catch (err) {
             onToast({ type: 'error', message: getErrorMessage(err) });
@@ -143,7 +211,13 @@ export default function MenuItemsTab({
             categoryId: categories[0]?._id || '__new__',
             category: categories[0]?.name || '',
         });
-        handleFileSelect(null);
+        setExistingAdditional([]);
+        setExtraFiles([]);
+        setExtraPreviews((prev) => {
+            prev.forEach((u) => URL.revokeObjectURL(u));
+            return [];
+        });
+        handleMainFileSelect(null);
         setShowForm(true);
     };
 
@@ -152,7 +226,13 @@ export default function MenuItemsTab({
         setEditingId(null);
         setNewCategoryName('');
         setForm(EMPTY_FORM);
-        handleFileSelect(null);
+        setExistingAdditional([]);
+        setExtraFiles([]);
+        setExtraPreviews((prev) => {
+            prev.forEach((u) => URL.revokeObjectURL(u));
+            return [];
+        });
+        handleMainFileSelect(null);
     };
 
     const handleEdit = (item) => {
@@ -162,11 +242,10 @@ export default function MenuItemsTab({
                 c.name.toLowerCase() === (item.category || '').toLowerCase()
         );
         setEditingId(item._id);
-        setNewCategoryName('');
+        setNewCategoryName(!matchedCat && item.category ? item.category : '');
         setForm({
             name: item.name || '',
-            shortDescription: item.shortDescription || item.description || '',
-            fullDescription: item.fullDescription || item.description || '',
+            description: item.fullDescription || item.shortDescription || item.description || '',
             categoryId: matchedCat?._id || '__new__',
             category: matchedCat?.name || item.category || '',
             price: item.price ?? '',
@@ -181,10 +260,13 @@ export default function MenuItemsTab({
             isAvailable: item.isAvailable !== false,
             imageUrl: item.imageUrl || '',
         });
-        if (!matchedCat && item.category) {
-            setNewCategoryName(item.category);
-        }
-        handleFileSelect(null);
+        setExistingAdditional(Array.isArray(item.additionalImages) ? item.additionalImages : []);
+        setExtraFiles([]);
+        setExtraPreviews((prev) => {
+            prev.forEach((u) => URL.revokeObjectURL(u));
+            return [];
+        });
+        handleMainFileSelect(null);
         setShowForm(true);
     };
 
@@ -194,7 +276,6 @@ export default function MenuItemsTab({
             onToast({ type: 'error', message: 'Dish Name is required.' });
             return;
         }
-
         const isCreatingInlineCategory = form.categoryId === '__new__' || !form.categoryId;
         const resolvedCategoryName = isCreatingInlineCategory
             ? newCategoryName.trim()
@@ -211,7 +292,6 @@ export default function MenuItemsTab({
             onToast({ type: 'error', message: 'Enter a valid Price.' });
             return;
         }
-
         if (form.discountedPrice !== '') {
             const discountNum = Number(form.discountedPrice);
             if (!Number.isFinite(discountNum) || discountNum < 0 || discountNum > priceNum) {
@@ -222,65 +302,57 @@ export default function MenuItemsTab({
                 return;
             }
         }
-
-        if (!file && !form.imageUrl.trim()) {
-            onToast({
-                type: 'error',
-                message: 'Please upload a Food Image from your computer (or enter an image URL).',
-            });
+        if (!mainFile && !form.imageUrl.trim()) {
+            onToast({ type: 'error', message: 'Main Food Image is required.' });
             return;
         }
 
         setSaving(true);
         try {
-            let payload;
-            if (file) {
-                const fd = new FormData();
-                fd.append('name', form.name.trim());
-                fd.append('shortDescription', form.shortDescription.trim());
-                fd.append('fullDescription', form.fullDescription.trim());
-                if (resolvedCategoryId) fd.append('categoryId', resolvedCategoryId);
-                fd.append('category', resolvedCategoryName);
-                fd.append('price', String(priceNum));
-                if (form.discountedPrice !== '') {
-                    fd.append('discountedPrice', String(Number(form.discountedPrice)));
-                }
-                fd.append('isVeg', String(form.isVeg));
-                fd.append('preparationTime', form.preparationTime.trim() || '15-20 mins');
-                fd.append('isBestseller', String(form.isBestseller));
-                fd.append('isFeatured', String(form.isFeatured));
-                fd.append('isAvailable', String(form.isAvailable));
-                fd.append('image', file);
-                payload = fd;
+            const fd = new FormData();
+            fd.append('name', form.name.trim());
+            fd.append('description', form.description.trim());
+            fd.append('shortDescription', form.description.trim());
+            fd.append('fullDescription', form.description.trim());
+            if (resolvedCategoryId) fd.append('categoryId', resolvedCategoryId);
+            fd.append('category', resolvedCategoryName);
+            fd.append('price', String(priceNum));
+            fd.append(
+                'discountedPrice',
+                form.discountedPrice !== '' ? String(Number(form.discountedPrice)) : ''
+            );
+            fd.append('isVeg', String(form.isVeg));
+            fd.append('preparationTime', form.preparationTime.trim() || '15-20 mins');
+            fd.append('isBestseller', String(form.isBestseller));
+            fd.append('isFeatured', String(form.isFeatured));
+            fd.append('isAvailable', String(form.isAvailable));
+
+            if (mainFile) {
+                fd.append('image', mainFile);
             } else {
-                payload = {
-                    name: form.name.trim(),
-                    shortDescription: form.shortDescription.trim(),
-                    fullDescription: form.fullDescription.trim(),
-                    categoryId: resolvedCategoryId || undefined,
-                    category: resolvedCategoryName,
-                    price: priceNum,
-                    discountedPrice:
-                        form.discountedPrice !== '' ? Number(form.discountedPrice) : null,
-                    isVeg: Boolean(form.isVeg),
-                    preparationTime: form.preparationTime.trim() || '15-20 mins',
-                    isBestseller: Boolean(form.isBestseller),
-                    isFeatured: Boolean(form.isFeatured),
-                    isAvailable: Boolean(form.isAvailable),
-                    imageUrl: form.imageUrl.trim(),
-                };
+                fd.append('imageUrl', form.imageUrl.trim());
             }
 
             if (editingId) {
-                await menuApi.put(`/${editingId}`, payload);
-                onToast({ type: 'success', message: 'Dish updated and synced to /menu!' });
+                fd.append(
+                    'retainedAdditionalUrls',
+                    JSON.stringify(existingAdditional.map((img) => img.url))
+                );
+            }
+            for (const extraFile of extraFiles) {
+                fd.append('additionalImages', extraFile);
+            }
+
+            if (editingId) {
+                await menuApi.put(`/${editingId}`, fd);
+                onToast({ type: 'success', message: 'Dish updated and synced to customer menu!' });
             } else {
-                await menuApi.post('/', payload);
-                onToast({ type: 'success', message: 'Dish saved and live on /menu!' });
+                await menuApi.post('/', fd);
+                onToast({ type: 'success', message: 'Dish added and live on customer menu!' });
             }
 
             closeForm();
-            await Promise.all([loadMenu(), onCategoriesChanged()]);
+            await Promise.all([loadMenu(), onDataChanged()]);
         } catch (err) {
             onToast({ type: 'error', message: getErrorMessage(err) });
         } finally {
@@ -293,21 +365,21 @@ export default function MenuItemsTab({
             const { data } = await menuApi.patch(`/${item._id}/availability`);
             onToast({
                 type: 'success',
-                message: `${data.name} marked as ${data.isAvailable ? 'Available' : 'Unavailable'}.`,
+                message: `${data.name} is now ${data.isAvailable ? 'Available' : 'Unavailable'}.`,
             });
-            await Promise.all([loadMenu(), onCategoriesChanged()]);
+            await Promise.all([loadMenu(), onDataChanged()]);
         } catch (err) {
             onToast({ type: 'error', message: getErrorMessage(err) });
         }
     };
 
-    const handleDelete = async () => {
+    const handleDeleteDish = async () => {
         if (!confirmDelete) return;
         try {
             await menuApi.delete(`/${confirmDelete._id}`);
             if (editingId === confirmDelete._id) closeForm();
             onToast({ type: 'success', message: `"${confirmDelete.name}" deleted.` });
-            await Promise.all([loadMenu(), onCategoriesChanged()]);
+            await Promise.all([loadMenu(), onDataChanged()]);
         } catch (err) {
             onToast({ type: 'error', message: getErrorMessage(err) });
         } finally {
@@ -315,26 +387,93 @@ export default function MenuItemsTab({
         }
     };
 
-    const previewSrc = filePreview || form.imageUrl.trim();
+    // Quick Change Image Modal Handlers
+    const openImageModal = (dish) => {
+        setImageModalDish(dish);
+        setModalMainFile(null);
+        setModalMainPreview((prev) => {
+            if (prev) URL.revokeObjectURL(prev);
+            return '';
+        });
+        setModalExtraFiles([]);
+        setModalExtraPreviews((prev) => {
+            prev.forEach((u) => URL.revokeObjectURL(u));
+            return [];
+        });
+    };
+
+    const closeImageModal = () => {
+        setImageModalDish(null);
+        setModalMainFile(null);
+        setModalMainPreview((prev) => {
+            if (prev) URL.revokeObjectURL(prev);
+            return '';
+        });
+        setModalExtraFiles([]);
+        setModalExtraPreviews((prev) => {
+            prev.forEach((u) => URL.revokeObjectURL(u));
+            return [];
+        });
+    };
+
+    const handleDeleteModalAdditionalImage = async (img) => {
+        if (!imageModalDish) return;
+        try {
+            const { data } = await menuApi.patch(`/${imageModalDish._id}/images`, {
+                deleteImageId: img._id || img.url,
+            });
+            setImageModalDish(data);
+            onToast({ type: 'success', message: 'Additional image deleted.' });
+            await loadMenu();
+        } catch (err) {
+            onToast({ type: 'error', message: getErrorMessage(err) });
+        }
+    };
+
+    const handleSaveModalImages = async (e) => {
+        e.preventDefault();
+        if (!imageModalDish) return;
+        if (!modalMainFile && modalExtraFiles.length === 0) {
+            onToast({ type: 'error', message: 'Select a new main image or additional images.' });
+            return;
+        }
+        setSavingImages(true);
+        try {
+            const fd = new FormData();
+            if (modalMainFile) fd.append('image', modalMainFile);
+            for (const f of modalExtraFiles) fd.append('additionalImages', f);
+
+            const { data } = await menuApi.patch(`/${imageModalDish._id}/images`, fd);
+            setImageModalDish(data);
+            setModalMainFile(null);
+            setModalMainPreview((prev) => {
+                if (prev) URL.revokeObjectURL(prev);
+                return '';
+            });
+            setModalExtraFiles([]);
+            setModalExtraPreviews((prev) => {
+                prev.forEach((u) => URL.revokeObjectURL(u));
+                return [];
+            });
+            onToast({ type: 'success', message: 'Dish images updated on customer menu!' });
+            await Promise.all([loadMenu(), onDataChanged()]);
+        } catch (err) {
+            onToast({ type: 'error', message: getErrorMessage(err) });
+        } finally {
+            setSavingImages(false);
+        }
+    };
+
+    const previewMainSrc = mainPreview || form.imageUrl.trim();
 
     if (loading) return <LoadingSkeleton rows={5} />;
 
     return (
         <div className="space-y-5">
-            {/* Live MongoDB Menu Stats */}
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-                <StatCard label="Total Menu Items" value={stats.totalItems} accent="slate" />
-                <StatCard label="Available Items" value={stats.availableItems} accent="emerald" />
-                <StatCard label="Unavailable Items" value={stats.unavailableItems} accent="rose" />
-                <StatCard label="Total Categories" value={stats.totalCategories} accent="amber" />
-                <StatCard label="Vegetarian Items" value={stats.vegItems} accent="emerald" />
-                <StatCard label="Non-Vegetarian Items" value={stats.nonVegItems} accent="blue" />
-            </div>
-
             {/* Header Action Bar */}
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <p className="text-sm text-slate-500 dark:text-slate-400">
-                    Manage all restaurant dishes synced with the customer <code>/menu</code> page.
+                    Upload food photos, manage dish details, and sync instantly with <code>/menu</code>.
                 </p>
                 {!showForm && (
                     <button
@@ -426,7 +565,7 @@ export default function MenuItemsTab({
                                     min="0"
                                     step="1"
                                     required
-                                    placeholder="260"
+                                    placeholder="280"
                                     value={form.price}
                                     onChange={(e) => setForm((p) => ({ ...p, price: e.target.value }))}
                                     className="w-full rounded-lg border border-slate-300 bg-transparent px-3 py-2 text-sm focus:border-[#F97316] focus:outline-none dark:border-slate-700"
@@ -435,13 +574,13 @@ export default function MenuItemsTab({
 
                             <div>
                                 <label className="mb-1 block text-xs font-semibold">
-                                    Discount Price (₹, Optional)
+                                    Discount Price (₹, optional)
                                 </label>
                                 <input
                                     type="number"
                                     min="0"
                                     step="1"
-                                    placeholder="220"
+                                    placeholder="240"
                                     value={form.discountedPrice}
                                     onChange={(e) =>
                                         setForm((p) => ({ ...p, discountedPrice: e.target.value }))
@@ -452,70 +591,124 @@ export default function MenuItemsTab({
                         </div>
 
                         <div>
-                            <label className="mb-1 block text-xs font-semibold">Short Description</label>
-                            <input
-                                type="text"
-                                placeholder="Short summary displayed on the menu card..."
-                                value={form.shortDescription}
-                                onChange={(e) =>
-                                    setForm((p) => ({ ...p, shortDescription: e.target.value }))
-                                }
-                                className="w-full rounded-lg border border-slate-300 bg-transparent px-3 py-2 text-sm focus:border-[#F97316] focus:outline-none dark:border-slate-700"
-                            />
-                        </div>
-
-                        <div>
-                            <label className="mb-1 block text-xs font-semibold">Full Description</label>
+                            <label className="mb-1 block text-xs font-semibold">Description</label>
                             <textarea
-                                rows={2}
-                                placeholder="Complete dish description..."
-                                value={form.fullDescription}
-                                onChange={(e) =>
-                                    setForm((p) => ({ ...p, fullDescription: e.target.value }))
-                                }
+                                rows={3}
+                                placeholder="Describe the dish, ingredients, and flavours..."
+                                value={form.description}
+                                onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))}
                                 className="w-full rounded-lg border border-slate-300 bg-transparent px-3 py-2 text-sm focus:border-[#F97316] focus:outline-none dark:border-slate-700"
                             />
                         </div>
 
-                        <div className="grid gap-3 sm:grid-cols-2">
-                            <div>
-                                <label className="mb-1 block text-xs font-semibold">
-                                    Food Image Upload (from computer) *
-                                </label>
-                                <label className="flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-slate-300 px-3 py-2 text-xs font-semibold text-slate-600 transition hover:border-[#F97316] hover:text-[#F97316] dark:border-slate-700 dark:text-slate-300">
-                                    <FiUpload size={14} />
-                                    <span className="truncate">
-                                        {file ? file.name : 'Choose food image file'}
-                                    </span>
+                        {/* Main Food Image + Additional Images */}
+                        <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-950/40">
+                            <p className="text-xs font-bold uppercase tracking-wider text-[#F97316]">
+                                Food Images (JPG, PNG, WebP, GIF • max 5MB each)
+                            </p>
+                            <div className="grid gap-3 sm:grid-cols-2">
+                                <div>
+                                    <label className="mb-1 block text-xs font-semibold">
+                                        Main Food Image *
+                                    </label>
+                                    <label className="flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-[#F97316] hover:text-[#F97316] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
+                                        <FiUpload size={14} />
+                                        <span className="truncate">
+                                            {mainFile ? mainFile.name : 'Upload Main Food Image'}
+                                        </span>
+                                        <input
+                                            type="file"
+                                            accept="image/jpeg,image/png,image/webp,image/gif"
+                                            onChange={(e) => handleMainFileSelect(e.target.files?.[0] || null)}
+                                            className="hidden"
+                                        />
+                                    </label>
+                                </div>
+
+                                <div>
+                                    <label className="mb-1 block text-xs font-semibold">
+                                        Or Main Image URL
+                                    </label>
                                     <input
-                                        type="file"
-                                        accept="image/*"
-                                        onChange={(e) => handleFileSelect(e.target.files?.[0] || null)}
-                                        className="hidden"
+                                        type="url"
+                                        placeholder="https://..."
+                                        value={form.imageUrl}
+                                        onChange={(e) => setForm((p) => ({ ...p, imageUrl: e.target.value }))}
+                                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-[#F97316] focus:outline-none dark:border-slate-700 dark:bg-slate-900"
                                     />
-                                </label>
+                                </div>
                             </div>
 
                             <div>
                                 <label className="mb-1 block text-xs font-semibold">
-                                    Or Image URL
+                                    Additional Images (up to 6 gallery photos)
                                 </label>
-                                <input
-                                    type="url"
-                                    placeholder="https://..."
-                                    value={form.imageUrl}
-                                    onChange={(e) => {
-                                        setImageBroken(false);
-                                        setForm((p) => ({ ...p, imageUrl: e.target.value }));
-                                    }}
-                                    className="w-full rounded-lg border border-slate-300 bg-transparent px-3 py-2 text-sm focus:border-[#F97316] focus:outline-none dark:border-slate-700"
-                                />
+                                <label className="flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-[#F97316] hover:text-[#F97316] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
+                                    <FiCamera size={14} />
+                                    <span>Select Multiple Additional Images</span>
+                                    <input
+                                        type="file"
+                                        multiple
+                                        accept="image/jpeg,image/png,image/webp,image/gif"
+                                        onChange={(e) => handleExtraFilesAdd(e.target.files)}
+                                        className="hidden"
+                                    />
+                                </label>
+
+                                {(existingAdditional.length > 0 || extraPreviews.length > 0) && (
+                                    <div className="mt-3 flex flex-wrap gap-2">
+                                        {existingAdditional.map((img) => (
+                                            <div
+                                                key={img._id || img.url}
+                                                className="relative h-16 w-16 overflow-hidden rounded-lg border border-slate-200 dark:border-slate-700"
+                                            >
+                                                <img
+                                                    src={img.url}
+                                                    alt="Additional dish"
+                                                    className="h-full w-full object-cover"
+                                                />
+                                                <button
+                                                    type="button"
+                                                    title="Remove image"
+                                                    onClick={() =>
+                                                        setExistingAdditional((prev) =>
+                                                            prev.filter((item) => item.url !== img.url)
+                                                        )
+                                                    }
+                                                    className="absolute top-0.5 right-0.5 rounded-full bg-rose-600 p-0.5 text-white"
+                                                >
+                                                    <FiX size={11} />
+                                                </button>
+                                            </div>
+                                        ))}
+                                        {extraPreviews.map((url, idx) => (
+                                            <div
+                                                key={url}
+                                                className="relative h-16 w-16 overflow-hidden rounded-lg border border-orange-400"
+                                            >
+                                                <img
+                                                    src={url}
+                                                    alt={`Queued upload ${idx + 1}`}
+                                                    className="h-full w-full object-cover"
+                                                />
+                                                <button
+                                                    type="button"
+                                                    title="Remove image"
+                                                    onClick={() => removeQueuedExtraFile(idx)}
+                                                    className="absolute top-0.5 right-0.5 rounded-full bg-rose-600 p-0.5 text-white"
+                                                >
+                                                    <FiX size={11} />
+                                                </button>
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
                             </div>
                         </div>
 
                         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                             <div>
-                                <label className="mb-1 block text-xs font-semibold">Food Type</label>
+                                <label className="mb-1 block text-xs font-semibold">Veg / Non-Veg</label>
                                 <div className="flex gap-2">
                                     {[
                                         { label: 'Veg', value: true },
@@ -620,19 +813,18 @@ export default function MenuItemsTab({
                     <div className="flex flex-col justify-between rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950/60">
                         <div>
                             <p className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-500">
-                                Menu Card Preview
+                                Public Menu Card Preview
                             </p>
                             <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
                                 <div className="relative h-48">
-                                    {previewSrc && !imageBroken ? (
+                                    {previewMainSrc ? (
                                         <img
-                                            src={previewSrc}
+                                            src={previewMainSrc}
                                             alt={form.name || 'Dish preview'}
-                                            onError={() => setImageBroken(true)}
                                             className="h-full w-full object-cover"
                                         />
                                     ) : (
-                                        <DishImagePlaceholder label="Upload image to preview" />
+                                        <DishImagePlaceholder label="Upload main image" />
                                     )}
                                     <div className="absolute top-2.5 left-2.5 flex flex-wrap gap-1.5">
                                         {form.isBestseller && (
@@ -654,9 +846,7 @@ export default function MenuItemsTab({
                                 </div>
                                 <div className="p-4">
                                     <div className="flex items-start justify-between gap-2">
-                                        <h3 className="text-base font-bold">
-                                            {form.name || 'Dish Name'}
-                                        </h3>
+                                        <h3 className="text-base font-bold">{form.name || 'Dish Name'}</h3>
                                         <span
                                             className={`mt-1 h-3.5 w-3.5 shrink-0 rounded-sm border-2 ${
                                                 form.isVeg
@@ -666,9 +856,7 @@ export default function MenuItemsTab({
                                         />
                                     </div>
                                     <p className="mt-1 line-clamp-2 text-xs text-slate-500">
-                                        {form.shortDescription ||
-                                            form.fullDescription ||
-                                            'Dish description preview'}
+                                        {form.description || 'Dish description preview...'}
                                     </p>
                                     <div className="mt-3 flex items-baseline gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
                                         <span className="text-lg font-extrabold text-[#F97316]">
@@ -690,10 +878,10 @@ export default function MenuItemsTab({
                 </form>
             )}
 
-            {/* Existing Dishes Table */}
+            {/* Menu Management Table */}
             <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                    <h2 className="text-base font-bold">Existing Dishes ({pagination.total})</h2>
+                    <h2 className="text-base font-bold">Menu Management ({pagination.total})</h2>
                     <div className="flex flex-wrap items-center gap-2">
                         <div className="relative min-w-[190px]">
                             <FiSearch size={14} className="absolute top-2.5 left-3 text-slate-400" />
@@ -746,7 +934,7 @@ export default function MenuItemsTab({
                             }}
                             className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900"
                         >
-                            <option value="all">All Status</option>
+                            <option value="all">All Availability</option>
                             <option value="available">Available</option>
                             <option value="unavailable">Unavailable</option>
                         </select>
@@ -759,7 +947,7 @@ export default function MenuItemsTab({
                             }}
                             className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900"
                         >
-                            <option value="newest">Newest</option>
+                            <option value="newest">Sort: Newest</option>
                             <option value="price_asc">Price: Low to High</option>
                             <option value="price_desc">Price: High to Low</option>
                         </select>
@@ -772,16 +960,15 @@ export default function MenuItemsTab({
                     </div>
                 ) : (
                     <div className="overflow-x-auto">
-                        <table className="w-full min-w-[820px] text-left text-sm">
+                        <table className="w-full min-w-[860px] text-left text-sm">
                             <thead>
                                 <tr className="border-b border-slate-200 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:border-slate-800">
-                                    <th className="py-3 pr-3">Dish</th>
+                                    <th className="py-3 pr-3">Food Image & Dish</th>
                                     <th className="py-3 pr-3">Category</th>
                                     <th className="py-3 pr-3">Price</th>
-                                    <th className="py-3 pr-3">Type</th>
-                                    <th className="py-3 pr-3">Prep Time</th>
+                                    <th className="py-3 pr-3">Food Type</th>
                                     <th className="py-3 pr-3">Availability</th>
-                                    <th className="py-3 pr-3">Created</th>
+                                    <th className="py-3 pr-3">Created Date</th>
                                     <th className="py-3 text-right">Actions</th>
                                 </tr>
                             </thead>
@@ -814,6 +1001,12 @@ export default function MenuItemsTab({
                                                                 Featured
                                                             </span>
                                                         )}
+                                                        {Array.isArray(item.additionalImages) &&
+                                                            item.additionalImages.length > 0 && (
+                                                                <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                                                                    +{item.additionalImages.length} photos
+                                                                </span>
+                                                            )}
                                                     </div>
                                                 </div>
                                             </div>
@@ -845,9 +1038,6 @@ export default function MenuItemsTab({
                                                 {item.isVeg !== false ? 'Veg' : 'Non-Veg'}
                                             </span>
                                         </td>
-                                        <td className="py-3 pr-3 text-xs text-slate-500 dark:text-slate-400">
-                                            {item.preparationTime || '15-20 mins'}
-                                        </td>
                                         <td className="py-3 pr-3">
                                             <button
                                                 type="button"
@@ -868,12 +1058,24 @@ export default function MenuItemsTab({
                                             <div className="inline-flex items-center gap-1">
                                                 <button
                                                     type="button"
-                                                    title="View Details"
+                                                    title="View"
                                                     aria-label={`View ${item.name}`}
-                                                    onClick={() => setViewingItem(item)}
+                                                    onClick={() => {
+                                                        setViewingItem(item);
+                                                        setViewingActiveImage(item.imageUrl || '');
+                                                    }}
                                                     className="rounded-lg border border-slate-300 p-1.5 text-slate-600 hover:border-[#F97316] hover:text-[#F97316] dark:border-slate-700 dark:text-slate-300"
                                                 >
                                                     <FiEye size={14} />
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    title="Change Image"
+                                                    aria-label={`Change image for ${item.name}`}
+                                                    onClick={() => openImageModal(item)}
+                                                    className="rounded-lg border border-slate-300 p-1.5 text-slate-600 hover:border-[#F97316] hover:text-[#F97316] dark:border-slate-700 dark:text-slate-300"
+                                                >
+                                                    <FiCamera size={14} />
                                                 </button>
                                                 <button
                                                     type="button"
@@ -929,13 +1131,150 @@ export default function MenuItemsTab({
                 )}
             </div>
 
+            {/* Quick Change Image Modal */}
+            {imageModalDish && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+                    <form
+                        onSubmit={handleSaveModalImages}
+                        className="max-h-[90vh] w-full max-w-lg space-y-4 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-700 dark:bg-slate-900"
+                    >
+                        <div className="flex items-center justify-between border-b border-slate-200 pb-3 dark:border-slate-800">
+                            <h3 className="text-base font-bold">
+                                Manage Images — {imageModalDish.name}
+                            </h3>
+                            <button
+                                type="button"
+                                aria-label="Close image manager"
+                                onClick={closeImageModal}
+                                className="rounded-lg p-1 text-slate-400 hover:text-slate-700"
+                            >
+                                <FiX size={18} />
+                            </button>
+                        </div>
+
+                        <div>
+                            <p className="mb-1.5 text-xs font-semibold">Current Main Image</p>
+                            <div className="h-44 overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800">
+                                {modalMainPreview || imageModalDish.imageUrl ? (
+                                    <img
+                                        src={modalMainPreview || imageModalDish.imageUrl}
+                                        alt={imageModalDish.name}
+                                        className="h-full w-full object-cover"
+                                    />
+                                ) : (
+                                    <DishImagePlaceholder />
+                                )}
+                            </div>
+                            <label className="mt-2 flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-slate-300 px-3 py-2 text-xs font-semibold hover:border-[#F97316] hover:text-[#F97316] dark:border-slate-700">
+                                <FiUpload size={14} />
+                                <span>{modalMainFile ? modalMainFile.name : 'Replace Main Image'}</span>
+                                <input
+                                    type="file"
+                                    accept="image/jpeg,image/png,image/webp,image/gif"
+                                    onChange={(e) => {
+                                        const picked = e.target.files?.[0];
+                                        if (!picked || !validateFiles([picked])) return;
+                                        setModalMainFile(picked);
+                                        setModalMainPreview((prev) => {
+                                            if (prev) URL.revokeObjectURL(prev);
+                                            return URL.createObjectURL(picked);
+                                        });
+                                    }}
+                                    className="hidden"
+                                />
+                            </label>
+                        </div>
+
+                        <div>
+                            <p className="mb-1.5 text-xs font-semibold">
+                                Additional Gallery Images ({(imageModalDish.additionalImages || []).length})
+                            </p>
+                            {(imageModalDish.additionalImages || []).length > 0 && (
+                                <div className="mb-2 flex flex-wrap gap-2">
+                                    {imageModalDish.additionalImages.map((img) => (
+                                        <div
+                                            key={img._id || img.url}
+                                            className="relative h-16 w-16 overflow-hidden rounded-lg border border-slate-200 dark:border-slate-700"
+                                        >
+                                            <img
+                                                src={img.url}
+                                                alt="Dish gallery"
+                                                className="h-full w-full object-cover"
+                                            />
+                                            <button
+                                                type="button"
+                                                title="Delete image"
+                                                onClick={() => handleDeleteModalAdditionalImage(img)}
+                                                className="absolute top-0.5 right-0.5 rounded-full bg-rose-600 p-0.5 text-white"
+                                            >
+                                                <FiX size={11} />
+                                            </button>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+
+                            <label className="flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-slate-300 px-3 py-2 text-xs font-semibold hover:border-[#F97316] hover:text-[#F97316] dark:border-slate-700">
+                                <FiCamera size={14} />
+                                <span>Add More Additional Images</span>
+                                <input
+                                    type="file"
+                                    multiple
+                                    accept="image/jpeg,image/png,image/webp,image/gif"
+                                    onChange={(e) => {
+                                        const picked = Array.from(e.target.files || []);
+                                        if (picked.length === 0 || !validateFiles(picked)) return;
+                                        setModalExtraFiles((prev) => [...prev, ...picked]);
+                                        setModalExtraPreviews((prev) => [
+                                            ...prev,
+                                            ...picked.map((f) => URL.createObjectURL(f)),
+                                        ]);
+                                    }}
+                                    className="hidden"
+                                />
+                            </label>
+                            {modalExtraPreviews.length > 0 && (
+                                <div className="mt-2 flex flex-wrap gap-2">
+                                    {modalExtraPreviews.map((url) => (
+                                        <img
+                                            key={url}
+                                            src={url}
+                                            alt="Queued upload"
+                                            className="h-14 w-14 rounded-lg border border-orange-400 object-cover"
+                                        />
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+
+                        <div className="flex justify-end gap-2 border-t border-slate-200 pt-3 dark:border-slate-800">
+                            <button
+                                type="button"
+                                onClick={closeImageModal}
+                                className="rounded-lg border border-slate-300 px-4 py-2 text-xs font-semibold dark:border-slate-700"
+                            >
+                                Close
+                            </button>
+                            <button
+                                type="submit"
+                                disabled={savingImages}
+                                className="rounded-lg bg-[#F97316] px-4 py-2 text-xs font-semibold text-white hover:bg-orange-600 disabled:opacity-60"
+                            >
+                                {savingImages ? 'Uploading...' : 'Save Image Changes'}
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            )}
+
+            {/* View Dish Details & Gallery Modal */}
             {viewingItem && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
                     <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900">
-                        <div className="relative h-56">
-                            {viewingItem.imageUrl ? (
+                        <div className="relative h-56 bg-slate-100 dark:bg-slate-800">
+                            {viewingActiveImage || viewingItem.imageUrl ? (
                                 <img
-                                    src={viewingItem.imageUrl}
+                                    src={viewingActiveImage || viewingItem.imageUrl}
                                     alt={viewingItem.name}
                                     className="h-full w-full object-cover"
                                 />
@@ -951,6 +1290,36 @@ export default function MenuItemsTab({
                                 <FiX size={16} />
                             </button>
                         </div>
+
+                        {Array.isArray(viewingItem.additionalImages) &&
+                            viewingItem.additionalImages.length > 0 && (
+                                <div className="flex gap-2 overflow-x-auto border-b border-slate-200 p-3 dark:border-slate-800">
+                                    {[
+                                        viewingItem.imageUrl,
+                                        ...viewingItem.additionalImages.map((img) => img.url),
+                                    ]
+                                        .filter(Boolean)
+                                        .map((url) => (
+                                            <button
+                                                key={url}
+                                                type="button"
+                                                onClick={() => setViewingActiveImage(url)}
+                                                className={`h-14 w-16 shrink-0 overflow-hidden rounded-lg border-2 ${
+                                                    viewingActiveImage === url
+                                                        ? 'border-[#F97316]'
+                                                        : 'border-transparent'
+                                                }`}
+                                            >
+                                                <img
+                                                    src={url}
+                                                    alt={viewingItem.name}
+                                                    className="h-full w-full object-cover"
+                                                />
+                                            </button>
+                                        ))}
+                                </div>
+                            )}
+
                         <div className="space-y-3 p-5">
                             <div className="flex items-start justify-between gap-2">
                                 <div>
@@ -994,7 +1363,7 @@ export default function MenuItemsTab({
                 title="Delete Dish"
                 message={`Are you sure you want to delete "${confirmDelete?.name}"?`}
                 confirmLabel="Delete"
-                onConfirm={handleDelete}
+                onConfirm={handleDeleteDish}
                 onCancel={() => setConfirmDelete(null)}
             />
         </div>

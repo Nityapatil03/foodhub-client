@@ -6,6 +6,7 @@ import AdminLayout from './layouts/AdminLayout';
 import CustomersPage from './pages/CustomersPage';
 import GalleryPage from './pages/GalleryPage';
 import LoginPage from './pages/LoginPage';
+import MenuPage from './pages/MenuPage';
 import OverviewPage from './pages/OverviewPage';
 import ReservationsPage from './pages/ReservationsPage';
 import ReviewsPage from './pages/ReviewsPage';
@@ -42,6 +43,7 @@ export default function App({ embedded = false, basePath = '' }) {
             >
                 <Route index element={<OverviewPage basePath={basePath} />} />
                 <Route path="reservations" element={<ReservationsPage />} />
+                <Route path="menu" element={<MenuPage />} />
                 <Route path="seats" element={<SeatsPage />} />
                 <Route path="customers" element={<CustomersPage />} />
                 <Route path="website" element={<WebsiteControlPage />} />

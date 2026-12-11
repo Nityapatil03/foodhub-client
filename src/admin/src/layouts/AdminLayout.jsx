@@ -17,6 +17,7 @@ import {
     FiUsers,
     FiX,
 } from 'react-icons/fi';
+import { MdRestaurantMenu } from 'react-icons/md';
 import { NavLink, Outlet } from 'react-router-dom';
 import useAuth from '../hooks/useAuth';
 import useTheme from '../hooks/useTheme';
@@ -25,6 +26,7 @@ import adminApi from '../services/adminApi';
 const buildNavItems = (basePath = '') => [
     { to: basePath || '/', label: 'Overview', icon: FiHome, end: true },
     { to: `${basePath}/reservations`, label: 'Reservations', icon: FiCalendar },
+    { to: `${basePath}/menu`, label: 'Menu', icon: MdRestaurantMenu },
     { to: `${basePath}/seats`, label: 'Seats & Tables', icon: FiGrid },
     { to: `${basePath}/customers`, label: 'Customers', icon: FiUsers },
     { to: `${basePath}/website`, label: 'Website Content', icon: FiSettings },

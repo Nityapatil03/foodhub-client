@@ -1,25 +1,22 @@
-import { CalendarDays, ChefHat, Star, Utensils } from 'lucide-react';
+import { CalendarDays, ChefHat, Star, Utensils, UtensilsCrossed } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import useSite from '../../../hooks/useSite';
 import useScrollReveal from '../../../utils/useScrollReveal';
-
-const FALLBACK_SPECIAL = {
-    id: 'chefs-special',
-    name: 'Smoked Herb-Crusted Paneer & Truffle Risotto',
-    category: "Chef's Signature",
-    description:
-        'Slow-roasted cottage cheese glazed in saffron reduction, served over creamy arborio risotto with blistered cherry tomatoes and toasted pine nuts.',
-    price: 449,
-    rating: 5.0,
-    isVeg: true,
-    imageUrl: 'https://images.unsplash.com/photo-1544025162-d76694265947?w=1000',
-};
 
 export default function ChefsSpecialSection() {
     const { foods } = useSite();
     const [ref, visible] = useScrollReveal();
 
-    const special = foods.find((f) => f.isAvailable !== false) || FALLBACK_SPECIAL;
+    const availableFoods = foods.filter((f) => f.isAvailable !== false);
+    const special =
+        availableFoods.find((f) => f.isFeatured) ||
+        availableFoods.find((f) => f.isBestseller) ||
+        availableFoods[0] ||
+        null;
+
+    if (!special) {
+        return null;
+    }
 
     return (
         <section
@@ -45,11 +42,23 @@ export default function ChefsSpecialSection() {
                     </div>
 
                     <p className="text-base leading-relaxed text-neutral-300">
-                        {special.description || FALLBACK_SPECIAL.description}
+                        {special.fullDescription ||
+                            special.shortDescription ||
+                            special.description ||
+                            'Prepared fresh on order with handpicked ingredients.'}
                     </p>
 
                     <div className="flex items-baseline gap-3 pt-1">
-                        <span className="text-3xl font-black text-orange-400">₹{special.price}</span>
+                        <span className="text-3xl font-black text-orange-400">
+                            ₹{special.discountedPrice ?? special.price}
+                        </span>
+                        {special.discountedPrice !== null &&
+                            special.discountedPrice !== undefined &&
+                            Number(special.discountedPrice) < Number(special.price) && (
+                                <span className="text-base text-neutral-400 line-through">
+                                    ₹{special.price}
+                                </span>
+                            )}
                         <span className="text-xs text-neutral-400">Prepared fresh on order</span>
                     </div>
 
@@ -70,15 +79,20 @@ export default function ChefsSpecialSection() {
                 </div>
 
                 <div className="overflow-hidden rounded-3xl border border-neutral-800 shadow-2xl">
-                    <img
-                        src={special.imageUrl || FALLBACK_SPECIAL.imageUrl}
-                        alt={special.name}
-                        className="h-[400px] w-full object-cover transition duration-700 hover:scale-105"
-                        loading="lazy"
-                    />
+                    {special.imageUrl ? (
+                        <img
+                            src={special.imageUrl}
+                            alt={special.name}
+                            className="h-[400px] w-full object-cover transition duration-700 hover:scale-105"
+                            loading="lazy"
+                        />
+                    ) : (
+                        <div className="flex h-[400px] w-full items-center justify-center bg-neutral-900 text-neutral-500">
+                            <UtensilsCrossed size={40} />
+                        </div>
+                    )}
                 </div>
             </div>
         </section>
     );
 }
-

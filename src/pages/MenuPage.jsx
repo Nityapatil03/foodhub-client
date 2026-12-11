@@ -38,6 +38,7 @@ export default function MenuPage() {
     const [vegOnly, setVegOnly] = useState('all');
     const [sortBy, setSortBy] = useState('newest');
     const [selectedDish, setSelectedDish] = useState(null);
+    const [selectedDishImage, setSelectedDishImage] = useState('');
 
     const availableFoods = useMemo(
         () => foods.filter((item) => item.isAvailable !== false),
@@ -136,7 +137,14 @@ export default function MenuPage() {
                     </div>
                     <div className="grid gap-7 sm:grid-cols-2 lg:grid-cols-3">
                         {featuredFoods.slice(0, 3).map((food) => (
-                            <FoodCard key={food._id} food={food} onSelect={setSelectedDish} />
+                            <FoodCard
+                                key={food._id}
+                                food={food}
+                                onSelect={(dish) => {
+                                    setSelectedDish(dish);
+                                    setSelectedDishImage(dish.imageUrl || '');
+                                }}
+                            />
                         ))}
                     </div>
                 </section>
@@ -235,7 +243,14 @@ export default function MenuPage() {
             ) : (
                 <div className="grid gap-7 sm:grid-cols-2 lg:grid-cols-3">
                     {filtered.map((food) => (
-                        <FoodCard key={food._id} food={food} onSelect={setSelectedDish} />
+                        <FoodCard
+                            key={food._id}
+                            food={food}
+                            onSelect={(dish) => {
+                                setSelectedDish(dish);
+                                setSelectedDishImage(dish.imageUrl || '');
+                            }}
+                        />
                     ))}
                 </div>
             )}
@@ -251,9 +266,9 @@ export default function MenuPage() {
                         onClick={(e) => e.stopPropagation()}
                     >
                         <div className="relative h-60 bg-neutral-100">
-                            {selectedDish.imageUrl ? (
+                            {selectedDishImage || selectedDish.imageUrl ? (
                                 <img
-                                    src={selectedDish.imageUrl}
+                                    src={selectedDishImage || selectedDish.imageUrl}
                                     alt={selectedDish.name}
                                     className="h-full w-full object-cover"
                                 />
@@ -272,6 +287,35 @@ export default function MenuPage() {
                                 <X size={16} />
                             </button>
                         </div>
+
+                        {Array.isArray(selectedDish.additionalImages) &&
+                            selectedDish.additionalImages.length > 0 && (
+                                <div className="flex gap-2 overflow-x-auto border-b border-neutral-100 px-6 py-3">
+                                    {[
+                                        selectedDish.imageUrl,
+                                        ...selectedDish.additionalImages.map((img) => img.url),
+                                    ]
+                                        .filter(Boolean)
+                                        .map((url) => (
+                                            <button
+                                                key={url}
+                                                type="button"
+                                                onClick={() => setSelectedDishImage(url)}
+                                                className={`h-14 w-16 shrink-0 overflow-hidden rounded-lg border-2 ${
+                                                    (selectedDishImage || selectedDish.imageUrl) === url
+                                                        ? 'border-orange-500'
+                                                        : 'border-transparent'
+                                                }`}
+                                            >
+                                                <img
+                                                    src={url}
+                                                    alt={selectedDish.name}
+                                                    className="h-full w-full object-cover"
+                                                />
+                                            </button>
+                                        ))}
+                                </div>
+                            )}
 
                         <div className="space-y-4 p-6">
                             <div className="flex items-start justify-between gap-3">
