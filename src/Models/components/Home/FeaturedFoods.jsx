@@ -4,44 +4,13 @@ import FoodCard from '../../../components/FoodCard';
 import useSite from '../../../hooks/useSite';
 import useScrollReveal from '../../../utils/useScrollReveal';
 
-const FALLBACK_FOODS = [
-    {
-        id: 'sample-1',
-        name: 'Wood-Fired Margherita Pizza',
-        category: 'Main Course',
-        description: 'San Marzano tomato glaze, fresh buffalo mozzarella, and sweet basil leaves.',
-        price: 299,
-        rating: 4.9,
-        isVeg: true,
-        imageUrl: 'https://images.unsplash.com/photo-1574071318508-1cdbab80d002?w=700',
-    },
-    {
-        id: 'sample-2',
-        name: 'Truffle Classic Cheeseburger',
-        category: 'Burgers',
-        description: 'Char-grilled patty, aged cheddar, caramelized onions, and house brioche bun.',
-        price: 249,
-        rating: 4.8,
-        isVeg: false,
-        imageUrl: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=700',
-    },
-    {
-        id: 'sample-3',
-        name: 'Creamy Alfredo Penne',
-        category: 'Pasta',
-        description: 'Silky parmesan garlic cream sauce tossed with herbs and roasted mushrooms.',
-        price: 269,
-        rating: 4.8,
-        isVeg: true,
-        imageUrl: 'https://images.unsplash.com/photo-1473093295043-cdd812d0e601?w=700',
-    },
-];
-
 export default function FeaturedFoods() {
     const { foods } = useSite();
     const [ref, visible] = useScrollReveal();
 
-    const displayFoods = foods.length > 0 ? foods.slice(0, 6) : FALLBACK_FOODS;
+    const availableFoods = foods.filter((item) => item.isAvailable !== false);
+    const featuredOnly = availableFoods.filter((item) => item.isFeatured);
+    const displayFoods = (featuredOnly.length > 0 ? featuredOnly : availableFoods).slice(0, 6);
 
     return (
         <section
@@ -61,11 +30,17 @@ export default function FeaturedFoods() {
                     </p>
                 </div>
 
-                <div className="mt-12 grid gap-7 sm:grid-cols-2 lg:grid-cols-3">
-                    {displayFoods.map((food) => (
-                        <FoodCard key={food._id || food.id} food={food} />
-                    ))}
-                </div>
+                {displayFoods.length === 0 ? (
+                    <div className="mt-12 rounded-2xl border border-neutral-200 bg-neutral-50 p-10 text-center text-sm text-neutral-500">
+                        Fresh dishes are being added by our kitchen. Visit the Menu page to check live availability.
+                    </div>
+                ) : (
+                    <div className="mt-12 grid gap-7 sm:grid-cols-2 lg:grid-cols-3">
+                        {displayFoods.map((food) => (
+                            <FoodCard key={food._id || food.id} food={food} />
+                        ))}
+                    </div>
+                )}
 
                 <div className="mt-12 text-center">
                     <Link

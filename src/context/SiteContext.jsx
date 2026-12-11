@@ -16,6 +16,8 @@ function readInitialFavs() {
 export function SiteProvider({ children }) {
     const [siteData, setSiteData] = useState(null);
     const [foods, setFoods] = useState([]);
+    const [menuCategories, setMenuCategories] = useState([]);
+    const [menuError, setMenuError] = useState('');
     const [favourites, setFavourites] = useState(readInitialFavs);
     const [loading, setLoading] = useState(true);
     const [socket, setSocket] = useState(null);
@@ -39,9 +41,10 @@ export function SiteProvider({ children }) {
     const refreshData = useCallback(async () => {
         const fetchWithRetry = async (retryCount = 0) => {
             try {
-                const [siteRes, foodRes] = await Promise.allSettled([
+                const [siteRes, menuRes, catRes] = await Promise.allSettled([
                     api.get('/public/site'),
-                    api.get('/food'),
+                    api.get('/menu'),
+                    api.get('/categories'),
                 ]);
                 if (siteRes.status === 'fulfilled') {
                     setSiteData(siteRes.value.data);
@@ -50,8 +53,17 @@ export function SiteProvider({ children }) {
                         fetchWithRetry(retryCount + 1);
                     }, 3000);
                 }
-                if (foodRes.status === 'fulfilled' && Array.isArray(foodRes.value.data)) {
-                    setFoods(foodRes.value.data);
+                if (menuRes.status === 'fulfilled' && Array.isArray(menuRes.value.data)) {
+                    setFoods(menuRes.value.data);
+                    setMenuError('');
+                } else if (menuRes.status === 'rejected') {
+                    setMenuError(
+                        menuRes.reason?.response?.data?.message ||
+                            'Unable to load menu items right now. Please try again.'
+                    );
+                }
+                if (catRes.status === 'fulfilled' && Array.isArray(catRes.value.data)) {
+                    setMenuCategories(catRes.value.data);
                 }
             } finally {
                 setLoading(false);
@@ -81,6 +93,8 @@ export function SiteProvider({ children }) {
         client.on('foodAdded', refreshData);
         client.on('menuUpdated', refreshData);
         client.on('foodDeleted', refreshData);
+        client.on('menuChanged', refreshData);
+        client.on('categoryUpdated', refreshData);
         client.on('customerTableMessage', handleCustomerMessage);
 
         return () => client.disconnect();
@@ -88,7 +102,17 @@ export function SiteProvider({ children }) {
 
     return (
         <SiteContext.Provider
-            value={{ siteData, foods, favourites, toggleFavourite, loading, refreshData, socket }}
+            value={{
+                siteData,
+                foods,
+                menuCategories,
+                menuError,
+                favourites,
+                toggleFavourite,
+                loading,
+                refreshData,
+                socket,
+            }}
         >
             {children}
         </SiteContext.Provider>
